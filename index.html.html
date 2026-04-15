@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>家族 日本滞在期間トラッカー</title>
+  <style>
+    :root {
+      --m-c1: #3b82f6; --m-c2: #6366f1;
+      --m-light: #eff6ff; --m-border: #dbeafe;
+      --m-text: #1d4ed8; --m-shadow: rgba(59,130,246,0.15);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+      min-height: 100vh;
+      background: linear-gradient(135deg, #fdf2f8 0%, #f5f3ff 50%, #eff6ff 100%);
+      padding: 40px 16px;
+    }
+    .container { max-width: 880px; margin: 0 auto; }
+
+    /* ── Header ── */
+    header { text-align: center; margin-bottom: 24px; }
+    header h1 {
+      font-size: 26px; font-weight: 900;
+      background: linear-gradient(to right, #ec4899, #8b5cf6, #6366f1);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    header p { font-size: 13px; color: #c084fc; margin-top: 5px; font-weight: 500; }
+
+    /* ── Member tabs ── */
+    .member-tabs { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+    .member-tab {
+      padding: 9px 30px; border-radius: 999px; border: 2px solid #e5e7eb;
+      font-size: 15px; font-weight: 700; cursor: pointer; transition: all 0.2s;
+      background: white; color: #9ca3af;
+    }
+    .member-tab:hover { border-color: var(--m-border); color: var(--m-text); }
+    .member-tab.active {
+      background: var(--m-light); border-color: var(--m-c1); color: var(--m-text);
+      box-shadow: 0 4px 14px var(--m-shadow);
+    }
+
+    /* ── Grid ── */
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ── Cards ── */
+    .card { background: white; border-radius: 24px; padding: 24px; }
+    .card-calendar {
+      box-shadow: 0 8px 32px var(--m-shadow);
+      border: 1.5px solid var(--m-border);
+      transition: box-shadow 0.3s, border-color 0.3s;
+    }
+    .card-stats { box-shadow: 0 8px 32px rgba(139,92,246,.12); border: 1.5px solid #ede9fe; }
+    .card-list  { box-shadow: 0 8px 32px rgba(99,102,241,.10); border: 1.5px solid #e0e7ff; }
+    .right-panel { display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Month nav ── */
+    .month-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+    .month-nav button {
+      width: 36px; height: 36px; border-radius: 50%; border: none; cursor: pointer;
+      font-size: 20px; font-weight: bold; transition: background 0.15s;
+      display: flex; align-items: center; justify-content: center;
+      background: var(--m-light); color: var(--m-c1);
+    }
+    .month-nav button:hover { background: var(--m-border); }
+    #month-label {
+      font-size: 17px; font-weight: 800;
+      background: linear-gradient(to right, var(--m-c1), var(--m-c2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+
+    /* ── Calendar grid ── */
+    .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 6px; }
+    .weekday { text-align: center; font-size: 11px; font-weight: 700; padding: 4px 0; }
+    .weekday-sun { color: #fb7185; }
+    .weekday-sat { color: #a78bfa; }
+    .weekday-default { color: #9ca3af; }
+
+    .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); user-select: none; }
+    .day-cell {
+      text-align: center; padding: 6px 2px; font-size: 13px; font-weight: 500;
+      cursor: pointer; border-radius: 10px; margin: 2px;
+      transition: background 0.1s; color: #4b5563;
+    }
+    .day-cell:hover { background: var(--m-light); }
+    .day-cell.sun { color: #fb7185; }
+    .day-cell.sun:hover { background: #fff1f2; }
+    .day-cell.sat { color: #a78bfa; }
+    .day-cell.sat:hover { background: #f5f3ff; }
+    .day-cell.in-period {
+      background: linear-gradient(135deg, var(--m-c1), var(--m-c2));
+      color: white !important;
+      box-shadow: 0 2px 8px var(--m-shadow);
+    }
+    .day-cell.sel-start {
+      background: linear-gradient(135deg, var(--m-c1), var(--m-c2));
+      color: white !important;
+      box-shadow: 0 2px 10px var(--m-shadow);
+      transform: scale(1.12);
+    }
+    .day-cell.in-preview {
+      background: var(--m-light);
+      color: var(--m-text) !important;
+    }
+
+    /* ── Hint ── */
+    .hint-box {
+      margin-top: 16px; padding: 10px 14px; border-radius: 16px; text-align: center;
+      font-size: 12px; font-weight: 500; min-height: 40px;
+      background: var(--m-light); border: 1px solid var(--m-border); color: var(--m-text);
+    }
+    #cancel-btn {
+      display: none; margin-top: 8px; width: 100%; background: none; border: none;
+      font-size: 11px; color: #d8b4fe; cursor: pointer; text-decoration: underline;
+    }
+    #cancel-btn:hover { color: #c084fc; }
+
+    /* ── Stats ── */
+    .stats-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .stats-member-label {
+      font-size: 16px; font-weight: 800;
+      background: linear-gradient(to right, var(--m-c1), var(--m-c2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .year-row { display: flex; align-items: center; gap: 8px; }
+    .year-row label { font-size: 12px; font-weight: 700; color: #a78bfa; white-space: nowrap; }
+    #year-select {
+      border: 1.5px solid #ddd6fe; border-radius: 12px; padding: 5px 10px;
+      font-size: 12px; font-weight: 600; color: #7c3aed; background: #faf5ff;
+      cursor: pointer; outline: none;
+    }
+    .total-display { text-align: center; padding: 6px 0; }
+    #total-number {
+      font-size: 72px; font-weight: 900; line-height: 1;
+      background: linear-gradient(to bottom right, var(--m-c1), var(--m-c2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    #total-label { font-size: 12px; color: #a78bfa; font-weight: 500; margin-top: 6px; }
+
+    /* ── Progress ── */
+    .progress-section { margin-top: 16px; }
+    .progress-labels { display: flex; justify-content: space-between; font-size: 11px; margin-bottom: 6px; }
+    .progress-labels span { color: #9ca3af; }
+    .progress-labels .marker-label { color: #fb923c; font-weight: 700; }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: #f3e8ff; position: relative; }
+    #progress-bar { height: 10px; border-radius: 999px; transition: width 0.6s ease; }
+    .progress-marker {
+      position: absolute; top: 0; bottom: 0; width: 2px; background: #fb923c; border-radius: 999px;
+      left: calc(183 / 365 * 100%);
+    }
+    #progress-warning { display: none; text-align: center; font-size: 11px; font-weight: 700; color: #f97316; margin-top: 6px; }
+
+    /* ── List ── */
+    .list-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .list-header h2 {
+      font-size: 13px; font-weight: 800;
+      background: linear-gradient(to right, var(--m-c1), var(--m-c2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    #list-count { font-size: 11px; font-weight: 600; color: #a5b4fc; background: #eef2ff; border-radius: 999px; padding: 2px 10px; }
+    #periods-list { list-style: none; max-height: 220px; overflow-y: auto; }
+    #periods-list::-webkit-scrollbar { width: 4px; }
+    #periods-list::-webkit-scrollbar-thumb { background: #e9d5ff; border-radius: 4px; }
+    .period-item { display: flex; align-items: center; justify-content: space-between; border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+    .period-info { display: flex; flex-direction: column; gap: 2px; }
+    .period-dates { font-size: 13px; font-weight: 700; }
+    .period-days  { font-size: 11px; font-weight: 800; }
+    .delete-btn { background: none; border: none; font-size: 11px; font-weight: 600; color: #fca5a5; cursor: pointer; transition: color 0.15s; padding: 4px 6px; }
+    .delete-btn:hover { color: #ef4444; }
+    #empty-state { display: none; text-align: center; color: #e9d5ff; font-size: 13px; font-weight: 500; padding: 28px 0; }
+    #clear-all-btn { display: none; width: 100%; background: none; border: none; font-size: 11px; color: #e9d5ff; cursor: pointer; text-decoration: underline; margin-top: 10px; transition: color 0.15s; }
+    #clear-all-btn:hover { color: #f87171; }
+
+    /* ── PDF ── */
+    .card-pdf { box-shadow: 0 8px 32px rgba(99,102,241,.10); border: 1.5px solid #e0e7ff; }
+    .pdf-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+    .pdf-row h2 { font-size: 13px; font-weight: 800; background: linear-gradient(to right, #6366f1, #8b5cf6); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+    .pdf-controls { display: flex; align-items: center; gap: 10px; }
+    #fy-select { border: 1.5px solid #ddd6fe; border-radius: 12px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: #7c3aed; background: #faf5ff; cursor: pointer; outline: none; }
+    #pdf-btn { padding: 8px 20px; border-radius: 12px; border: none; cursor: pointer; background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; font-size: 13px; font-weight: 700; box-shadow: 0 2px 8px rgba(99,102,241,.3); transition: opacity .15s; }
+    #pdf-btn:hover { opacity: .85; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>👪 家族 日本滞在期間トラッカー</h1>
+    <p>開始日 → 終了日の順にクリックして期間を登録</p>
+    <div class="member-tabs" id="member-tabs"></div>
+  </header>
+
+  <div class="grid">
+    <div class="card card-calendar">
+      <div class="month-nav">
+        <button id="prev-btn">‹</button>
+        <span id="month-label"></span>
+        <button id="next-btn">›</button>
+      </div>
+      <div class="weekdays">
+        <div class="weekday weekday-sun">日</div>
+        <div class="weekday weekday-default">月</div>
+        <div class="weekday weekday-default">火</div>
+        <div class="weekday weekday-default">水</div>
+        <div class="weekday weekday-default">木</div>
+        <div class="weekday weekday-default">金</div>
+        <div class="weekday weekday-sat">土</div>
+      </div>
+      <div class="days-grid" id="days-grid"></div>
+      <div class="hint-box" id="hint"></div>
+      <button id="cancel-btn">キャンセル</button>
+    </div>
+
+    <div class="right-panel">
+      <div class="card card-stats">
+        <div class="stats-header">
+          <span class="stats-member-label" id="stats-member-label"></span>
+          <div class="year-row">
+            <label for="year-select">集計年</label>
+            <select id="year-select"></select>
+          </div>
+        </div>
+        <div class="total-display">
+          <div id="total-number">0</div>
+          <div id="total-label"></div>
+        </div>
+        <div class="progress-section">
+          <div class="progress-labels">
+            <span>0日</span>
+            <span class="marker-label">183日（半年）</span>
+            <span>365日</span>
+          </div>
+          <div class="progress-track">
+            <div id="progress-bar"></div>
+            <div class="progress-marker"></div>
+          </div>
+          <div id="progress-warning">⚠️ 183日を超えています</div>
+        </div>
+      </div>
+
+      <div class="card card-list">
+        <div class="list-header">
+          <h2 id="list-title">登録済み期間</h2>
+          <span id="list-count">0件</span>
+        </div>
+        <ul id="periods-list"></ul>
+        <div id="empty-state"></div>
+        <button id="clear-all-btn">すべて削除</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card card-pdf" style="margin-top:20px;">
+    <div class="pdf-row">
+      <h2>📄 年度別 PDF 出力</h2>
+      <div class="pdf-controls">
+        <select id="fy-select"></select>
+        <button id="pdf-btn">PDF 出力</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Members ─────────────────────────────────────────────────────────────────
+const MEMBERS = [
+  { id:'dad',  label:'Dad',  emoji:'👨', c1:'#3b82f6', c2:'#6366f1', light:'#eff6ff', border:'#dbeafe', text:'#1d4ed8', shadow:'rgba(59,130,246,0.15)' },
+  { id:'mom',  label:'Mom',  emoji:'👩', c1:'#ec4899', c2:'#8b5cf6', light:'#fdf2f8', border:'#fce7f3', text:'#9d174d', shadow:'rgba(236,72,153,0.15)' },
+  { id:'kids', label:'Kids', emoji:'👧👧', c1:'#10b981', c2:'#06b6d4', light:'#ecfdf5', border:'#d1fae5', text:'#065f46', shadow:'rgba(16,185,129,0.15)' },
+];
+
+// ─── State ───────────────────────────────────────────────────────────────────
+const state = {
+  allPeriods: {},
+  member:    'dad',
+  trackYear: new Date().getFullYear(),
+  calYear:   new Date().getFullYear(),
+  calMonth:  new Date().getMonth(),
+  selStart:  null,
+  hoverDate: null,
+};
+
+function storageKey(mid) { return `japan-stay-periods-${mid}`; }
+function loadPeriods(mid) {
+  try { return JSON.parse(localStorage.getItem(storageKey(mid)) || '[]'); }
+  catch { return []; }
+}
+
+// 旧データを移行
+(function migrate() {
+  const legacy = localStorage.getItem('japan-stay-periods');
+  if (legacy && !localStorage.getItem(storageKey('dad'))) {
+    localStorage.setItem(storageKey('dad'), legacy);
+  }
+})();
+
+MEMBERS.forEach(m => { state.allPeriods[m.id] = loadPeriods(m.id); });
+
+function currentPeriods() { return state.allPeriods[state.member]; }
+function savePeriods()     { localStorage.setItem(storageKey(state.member), JSON.stringify(currentPeriods())); }
+function currentMember()   { return MEMBERS.find(m => m.id === state.member); }
+
+// ─── Date utilities ──────────────────────────────────────────────────────────
+function toLocalDate(s) { const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function toDateString(d) { return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function dayCount(start, end) { return Math.round((toLocalDate(end)-toLocalDate(start))/86400000)+1; }
+function genId() { return Date.now().toString(36)+Math.random().toString(36).slice(2); }
+
+function totalUniqueDays(year, periods) {
+  const days = new Set();
+  for (const {startDate,endDate} of periods) {
+    const cur = toLocalDate(startDate), end = toLocalDate(endDate);
+    while (cur <= end) {
+      if (cur.getFullYear()===year) days.add(toDateString(new Date(cur)));
+      cur.setDate(cur.getDate()+1);
+    }
+  }
+  return days.size;
+}
+
+const MONTHS_JP = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+const PERIOD_COLORS = [
+  {bg:'#fce7f3',text:'#be185d',days:'#ec4899'},
+  {bg:'#ede9fe',text:'#6d28d9',days:'#8b5cf6'},
+  {bg:'#cffafe',text:'#0e7490',days:'#06b6d4'},
+  {bg:'#fef3c7',text:'#92400e',days:'#f59e0b'},
+  {bg:'#d1fae5',text:'#065f46',days:'#10b981'},
+];
+
+// ─── Theme ───────────────────────────────────────────────────────────────────
+function applyMemberTheme() {
+  const m = currentMember();
+  const r = document.documentElement;
+  r.style.setProperty('--m-c1',     m.c1);
+  r.style.setProperty('--m-c2',     m.c2);
+  r.style.setProperty('--m-light',  m.light);
+  r.style.setProperty('--m-border', m.border);
+  r.style.setProperty('--m-text',   m.text);
+  r.style.setProperty('--m-shadow', m.shadow);
+  document.querySelectorAll('.member-tab').forEach(t =>
+    t.classList.toggle('active', t.dataset.member === state.member));
+}
+
+// ─── Render: Calendar ────────────────────────────────────────────────────────
+function renderCalendar() {
+  const m = currentMember();
+  document.getElementById('month-label').textContent = `${state.calYear}年 ${MONTHS_JP[state.calMonth]}`;
+
+  const grid = document.getElementById('days-grid');
+  grid.innerHTML = '';
+
+  const daysInMonth  = new Date(state.calYear, state.calMonth+1, 0).getDate();
+  const firstWeekday = new Date(state.calYear, state.calMonth, 1).getDay();
+  const periods      = currentPeriods();
+
+  let previewA=null, previewB=null;
+  if (state.selStart && state.hoverDate) {
+    [previewA,previewB] = state.selStart <= state.hoverDate
+      ? [state.selStart, state.hoverDate]
+      : [state.hoverDate, state.selStart];
+  }
+
+  for (let i=0; i<firstWeekday; i++) grid.appendChild(document.createElement('div'));
+
+  for (let d=1; d<=daysInMonth; d++) {
+    const dateStr = toDateString(new Date(state.calYear, state.calMonth, d));
+    const dow     = new Date(state.calYear, state.calMonth, d).getDay();
+    const inPeriod  = periods.some(p => dateStr>=p.startDate && dateStr<=p.endDate);
+    const isStart   = state.selStart === dateStr;
+    const inPreview = previewA && dateStr>=previewA && dateStr<=previewB;
+
+    const cell = document.createElement('div');
+    cell.className    = 'day-cell';
+    cell.textContent  = d;
+    cell.dataset.date = dateStr;
+
+    if (inPeriod)       cell.classList.add('in-period');
+    else if (isStart)   cell.classList.add('sel-start');
+    else if (inPreview) cell.classList.add('in-preview');
+    else if (dow===0)   cell.classList.add('sun');
+    else if (dow===6)   cell.classList.add('sat');
+
+    grid.appendChild(cell);
+  }
+
+  const hint = document.getElementById('hint');
+  const cancelBtn = document.getElementById('cancel-btn');
+  if (state.selStart) {
+    hint.innerHTML = `<strong>${state.selStart}</strong> を選択中 → ② 終了日をクリックしてください`;
+    cancelBtn.style.display = 'block';
+  } else {
+    hint.textContent = `${m.emoji} ${m.label} の ① 開始日をクリックしてください`;
+    cancelBtn.style.display = 'none';
+  }
+}
+
+// ─── Render: Stats ───────────────────────────────────────────────────────────
+function renderStats() {
+  const m     = currentMember();
+  const total = totalUniqueDays(state.trackYear, currentPeriods());
+
+  document.getElementById('stats-member-label').textContent = `${m.emoji} ${m.label}`;
+  document.getElementById('total-number').textContent = total;
+  document.getElementById('total-label').textContent  = `${state.trackYear}年の滞在日数（重複除く）`;
+
+  const bar = document.getElementById('progress-bar');
+  bar.style.width      = Math.min((total/365)*100, 100) + '%';
+  bar.style.background = total>=183
+    ? 'linear-gradient(to right,#fb923c,#f43f5e)'
+    : `linear-gradient(to right,${m.c1},${m.c2})`;
+  document.getElementById('progress-warning').style.display = total>=183 ? 'block' : 'none';
+}
+
+// ─── Render: List ────────────────────────────────────────────────────────────
+function renderList() {
+  const m       = currentMember();
+  const periods = currentPeriods();
+  const inYear  = periods.filter(p =>
+    p.startDate.startsWith(String(state.trackYear)) ||
+    p.endDate.startsWith(String(state.trackYear)) ||
+    (p.startDate < `${state.trackYear}-01-01` && p.endDate >= `${state.trackYear}-01-01`)
+  );
+
+  document.getElementById('list-title').textContent = `${m.emoji} ${m.label} の登録済み期間`;
+  document.getElementById('list-count').textContent = `${inYear.length}件`;
+
+  const list     = document.getElementById('periods-list');
+  const empty    = document.getElementById('empty-state');
+  const clearBtn = document.getElementById('clear-all-btn');
+  list.innerHTML = '';
+
+  if (inYear.length===0) {
+    empty.style.display = 'block';
+    empty.textContent   = `${state.trackYear}年の期間がまだ登録されていません`;
+  } else {
+    empty.style.display = 'none';
+    inYear.forEach((p,i) => {
+      const col = PERIOD_COLORS[i % PERIOD_COLORS.length];
+      const li  = document.createElement('li');
+      li.className        = 'period-item';
+      li.style.background = col.bg;
+      li.innerHTML = `
+        <div class="period-info">
+          <span class="period-dates" style="color:${col.text}">${p.startDate} 〜 ${p.endDate}</span>
+          <span class="period-days"  style="color:${col.days}">${dayCount(p.startDate,p.endDate)}日間</span>
+        </div>
+        <button class="delete-btn" data-id="${p.id}">削除</button>`;
+      list.appendChild(li);
+    });
+  }
+  clearBtn.style.display = periods.length>0 ? 'block' : 'none';
+}
+
+// ─── Render: FY select ───────────────────────────────────────────────────────
+function renderFySelect() {
+  const sel = document.getElementById('fy-select');
+  const cur = sel.value;
+  sel.innerHTML = '';
+  const now   = new Date();
+  const curFY = now.getMonth()>=3 ? now.getFullYear() : now.getFullYear()-1;
+  const fys   = new Set([curFY]);
+  for (const p of currentPeriods()) {
+    fys.add(getFiscalYear(p.startDate));
+    fys.add(getFiscalYear(p.endDate));
+  }
+  [...fys].sort((a,b)=>b-a).forEach(fy => {
+    const opt = document.createElement('option');
+    opt.value = fy;
+    opt.textContent = `${fy}年度（${fy}/4〜${fy+1}/3）`;
+    sel.appendChild(opt);
+  });
+  if (cur && sel.querySelector(`option[value="${cur}"]`)) sel.value = cur;
+}
+
+function render() { renderCalendar(); renderStats(); renderList(); renderFySelect(); }
+
+// ─── Preview（DOM再構築なし） ─────────────────────────────────────────────────
+function updatePreview() {
+  let previewA=null, previewB=null;
+  if (state.selStart && state.hoverDate) {
+    [previewA,previewB] = state.selStart<=state.hoverDate
+      ? [state.selStart,state.hoverDate]
+      : [state.hoverDate,state.selStart];
+  }
+  document.getElementById('days-grid').querySelectorAll('.day-cell').forEach(cell => {
+    const dateStr = cell.dataset.date;
+    if (cell.classList.contains('in-period')) return;
+    const isStart   = state.selStart===dateStr;
+    const inPreview = previewA && dateStr>=previewA && dateStr<=previewB;
+    const [y,mo,d]  = dateStr.split('-').map(Number);
+    const dow       = new Date(y,mo-1,d).getDay();
+    cell.classList.remove('sel-start','in-preview','sun','sat');
+    if (isStart)        cell.classList.add('sel-start');
+    else if (inPreview) cell.classList.add('in-preview');
+    else if (dow===0)   cell.classList.add('sun');
+    else if (dow===6)   cell.classList.add('sat');
+  });
+}
+
+// ─── Year selector ───────────────────────────────────────────────────────────
+function initYearSelect() {
+  const sel  = document.getElementById('year-select');
+  const base = new Date().getFullYear();
+  for (let y=base-5; y<=base+5; y++) {
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = `${y}年`;
+    if (y===state.trackYear) opt.selected = true;
+    sel.appendChild(opt);
+  }
+  sel.addEventListener('change', () => {
+    state.trackYear = Number(sel.value);
+    renderStats(); renderList(); renderFySelect();
+  });
+}
+
+// ─── Member tabs ─────────────────────────────────────────────────────────────
+function initMemberTabs() {
+  const container = document.getElementById('member-tabs');
+  MEMBERS.forEach(m => {
+    const btn = document.createElement('button');
+    btn.className      = 'member-tab';
+    btn.dataset.member = m.id;
+    btn.textContent    = `${m.emoji} ${m.label}`;
+    container.appendChild(btn);
+  });
+  container.addEventListener('click', e => {
+    const tab = e.target.closest('.member-tab');
+    if (!tab || tab.dataset.member===state.member) return;
+    state.member    = tab.dataset.member;
+    state.selStart  = null;
+    state.hoverDate = null;
+    applyMemberTheme();
+    render();
+  });
+}
+
+// ─── Events: calendar ────────────────────────────────────────────────────────
+document.getElementById('days-grid').addEventListener('click', e => {
+  const cell = e.target.closest('.day-cell');
+  if (!cell) return;
+  const date = cell.dataset.date;
+  if (!state.selStart) {
+    state.selStart = date;
+  } else {
+    const [start,end] = date<state.selStart ? [date,state.selStart] : [state.selStart,date];
+    currentPeriods().push({id:genId(), startDate:start, endDate:end});
+    currentPeriods().sort((a,b)=>a.startDate.localeCompare(b.startDate));
+    savePeriods();
+    state.selStart=null; state.hoverDate=null;
+  }
+  render();
+});
+
+document.getElementById('days-grid').addEventListener('mouseover', e => {
+  if (!state.selStart) return;
+  const cell = e.target.closest('.day-cell');
+  const nd   = cell ? cell.dataset.date : null;
+  if (nd===state.hoverDate) return;
+  state.hoverDate = nd;
+  updatePreview();
+});
+
+document.getElementById('days-grid').addEventListener('mouseleave', () => {
+  if (!state.selStart || state.hoverDate===null) return;
+  state.hoverDate = null;
+  updatePreview();
+});
+
+document.getElementById('prev-btn').addEventListener('click', () => {
+  if (state.calMonth===0) { state.calMonth=11; state.calYear--; } else state.calMonth--;
+  render();
+});
+document.getElementById('next-btn').addEventListener('click', () => {
+  if (state.calMonth===11) { state.calMonth=0; state.calYear++; } else state.calMonth++;
+  render();
+});
+document.getElementById('cancel-btn').addEventListener('click', () => {
+  state.selStart=null; state.hoverDate=null; render();
+});
+
+document.getElementById('periods-list').addEventListener('click', e => {
+  const btn = e.target.closest('.delete-btn');
+  if (!btn) return;
+  state.allPeriods[state.member] = currentPeriods().filter(p=>p.id!==btn.dataset.id);
+  savePeriods(); render();
+});
+
+document.getElementById('clear-all-btn').addEventListener('click', () => {
+  const m = currentMember();
+  if (confirm(`${m.emoji} ${m.label} のすべての期間を削除しますか？`)) {
+    state.allPeriods[state.member] = [];
+    savePeriods(); render();
+  }
+});
+
+// ─── PDF ─────────────────────────────────────────────────────────────────────
+function getFiscalYear(dateStr) {
+  const d = toLocalDate(dateStr);
+  return d.getMonth()>=3 ? d.getFullYear() : d.getFullYear()-1;
+}
+
+function totalUniqueDaysFiscal(fy, periods) {
+  const fyStart=`${fy}-04-01`, fyEnd=`${fy+1}-03-31`;
+  const days=new Set();
+  for (const {startDate,endDate} of periods) {
+    const s=startDate<fyStart?fyStart:startDate, e=endDate>fyEnd?fyEnd:endDate;
+    if (s>e) continue;
+    const cur=toLocalDate(s), end=toLocalDate(e);
+    while (cur<=end) { days.add(toDateString(new Date(cur))); cur.setDate(cur.getDate()+1); }
+  }
+  return days.size;
+}
+
+function printFiscalYear(fy) {
+  const mb      = currentMember();
+  const periods = currentPeriods();
+  const fyStart = `${fy}-04-01`, fyEnd = `${fy+1}-03-31`;
+
+  const fyPeriods = periods
+    .filter(p=>p.startDate<=fyEnd && p.endDate>=fyStart)
+    .map(p=>({...p,
+      dispStart: p.startDate<fyStart?fyStart:p.startDate,
+      dispEnd:   p.endDate>fyEnd?fyEnd:p.endDate,
+    }));
+
+  const totalDays = totalUniqueDaysFiscal(fy, periods);
+
+  const months=[];
+  for (let i=0;i<12;i++) {
+    const mo=(3+i)%12, yr=i<9?fy:fy+1;
+    const mStart=toDateString(new Date(yr,mo,1)), mEnd=toDateString(new Date(yr,mo+1,0));
+    const days=new Set();
+    for (const p of periods) {
+      const s=p.startDate<mStart?mStart:p.startDate, e=p.endDate>mEnd?mEnd:p.endDate;
+      if (s>e) continue;
+      const cur=toLocalDate(s), endD=toLocalDate(e);
+      while (cur<=endD) { days.add(toDateString(new Date(cur))); cur.setDate(cur.getDate()+1); }
+    }
+    months.push({label:`${yr}年${mo+1}月`, days:days.size, total:new Date(yr,mo+1,0).getDate()});
+  }
+
+  const COLORS=['#fce7f3','#ede9fe','#cffafe','#fef3c7','#d1fae5'];
+  const TCOLS =['#be185d','#6d28d9','#0e7490','#92400e','#065f46'];
+  const win=window.open('','_blank');
+  win.document.write(`<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8">
+<title>${mb.label} ${fy}年度 日本滞在記録</title>
+<style>
+  body{font-family:'Helvetica Neue','Hiragino Sans',sans-serif;max-width:700px;margin:40px auto;padding:0 24px;color:#333}
+  h1{font-size:22px;font-weight:900;background:linear-gradient(to right,${mb.c1},${mb.c2});-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:4px}
+  .sub{font-size:13px;color:#9333ea;margin-bottom:28px;font-weight:500}
+  .summary{background:linear-gradient(135deg,#fdf2f8,#f5f3ff);border-radius:14px;padding:20px 24px;margin-bottom:24px;display:flex;gap:32px;flex-wrap:wrap;align-items:center}
+  .s-item label{font-size:11px;color:#a78bfa;display:block;margin-bottom:4px;font-weight:600}
+  .num{font-size:48px;font-weight:900;background:linear-gradient(135deg,${mb.c1},${mb.c2});-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1}
+  .num.warn{background:linear-gradient(135deg,#fb923c,#f43f5e);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+  .warn-badge{background:#fff7ed;border:1.5px solid #fed7aa;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:700;color:#ea580c}
+  .sec{font-size:13px;font-weight:800;color:#7c3aed;margin:24px 0 10px;border-left:3px solid #a78bfa;padding-left:10px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px}
+  th{background:linear-gradient(to right,#f5f3ff,#ede9fe);color:#7c3aed;text-align:left;padding:8px 12px;font-size:11px;font-weight:700}
+  td{padding:7px 12px;border-bottom:1px solid #f5f3ff}
+  tr:last-child td{border-bottom:none}
+  .badge{display:inline-block;font-size:10px;font-weight:600;background:#fce7f3;color:#be185d;border-radius:4px;padding:1px 5px;margin-left:4px}
+  .bar-wrap{width:100%;height:8px;background:#f3e8ff;border-radius:999px;margin-top:4px}
+  .bar-fill{height:8px;border-radius:999px;background:linear-gradient(to right,${mb.c1},${mb.c2})}
+  .bar-fill.over{background:linear-gradient(to right,#fb923c,#f43f5e)}
+  .footer{margin-top:32px;font-size:11px;color:#a78bfa;text-align:right}
+  @media print{body{margin:20px}}
+</style></head><body>
+<h1>📅 ${mb.emoji} ${mb.label} — ${fy}年度 日本滞在記録</h1>
+<p class="sub">${fy}年4月1日 〜 ${fy+1}年3月31日</p>
+<div class="summary">
+  <div class="s-item">
+    <label>年度内 滞在日数（重複除く）</label>
+    <div class="num ${totalDays>=183?'warn':''}">${totalDays}<span style="font-size:22px;font-weight:700">日</span></div>
+  </div>
+  ${totalDays>=183
+    ?`<div class="warn-badge">⚠️ 183日を超えています<br><span style="font-weight:400;font-size:11px">（日本税務上の居住者判定ライン）</span></div>`
+    :`<div><span style="font-size:12px;color:#a78bfa">183日まで残り</span><br><span style="font-size:28px;font-weight:900;color:#8b5cf6">${183-totalDays}日</span></div>`}
+</div>
+<p class="sec">月別 滞在日数</p>
+<table><thead><tr><th>月</th><th>滞在日数</th><th>割合バー</th></tr></thead><tbody>
+${months.map(mo=>`<tr>
+  <td style="font-weight:600;color:#7c3aed">${mo.label}</td>
+  <td style="font-weight:800;color:${mo.days>0?'#be185d':'#d1d5db'}">${mo.days}日</td>
+  <td style="min-width:140px"><div class="bar-wrap"><div class="bar-fill ${mo.days/mo.total>=0.8?'over':''}" style="width:${Math.round(mo.days/mo.total*100)}%"></div></div></td>
+</tr>`).join('')}
+</tbody></table>
+<p class="sec">滞在期間 一覧</p>
+${fyPeriods.length===0
+  ?`<p style="color:#a78bfa;font-size:13px;padding:12px 0">この年度の滞在記録はありません</p>`
+  :`<table><thead><tr><th>#</th><th>開始日</th><th>終了日</th><th>日数</th></tr></thead><tbody>
+${fyPeriods.map((p,i)=>`<tr style="background:${COLORS[i%COLORS.length]}30">
+  <td style="color:${TCOLS[i%TCOLS.length]};font-weight:700">${i+1}</td>
+  <td style="font-weight:600">${p.dispStart}${p.startDate<fyStart?'<span class="badge">繰越</span>':''}</td>
+  <td style="font-weight:600">${p.dispEnd}${p.endDate>fyEnd?'<span class="badge">翌年度へ</span>':''}</td>
+  <td style="font-weight:800;color:${TCOLS[i%TCOLS.length]}">${dayCount(p.dispStart,p.dispEnd)}日</td>
+</tr>`).join('')}
+</tbody></table>`}
+<p class="footer">出力日：${new Date().toLocaleDateString('ja-JP')}</p>
+<script>window.onload=()=>window.print();<\/script>
+</body></html>`);
+  win.document.close();
+}
+
+document.getElementById('pdf-btn').addEventListener('click', () => {
+  printFiscalYear(Number(document.getElementById('fy-select').value));
+});
+
+// ─── Init ────────────────────────────────────────────────────────────────────
+initMemberTabs();
+initYearSelect();
+applyMemberTheme();
+render();
+</script>
+</body>
+</html>
